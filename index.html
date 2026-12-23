@@ -2824,6 +2824,7 @@ function handleFlagImgError(imgEl) {
   <button id="lb-global-btn" onclick="lbBrowserOpen()" title="Liderlik Tabloları" aria-label="Liderlik tablolarını aç">🏆</button>
   <button id="map-palette-btn" onclick="cycleMapPalette()" title="Harita Rengi" aria-label="Harita renk paletini değiştir">🎨</button>
   <button id="theme-toggle" onclick="toggleTheme()" aria-label="Açık/koyu tema değiştir" aria-pressed="false">☀</button>
+  <button id="xmas-toggle" onclick="toggleXmasEffect()" title="Yılbaşı Efekti (Kar &amp; Noel Baba)" aria-label="Kar ve Noel Baba efektini aç/kapat" aria-pressed="true">❄️</button>
   <button id="settings-btn" onclick="toggleSettingsMenu(event)" aria-label="Ayarlar" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94c0-.32-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.07.63-.07.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 </div>
 
@@ -2904,6 +2905,7 @@ function handleFlagImgError(imgEl) {
 <!-- EĞİTİCİ MOD PANELİ -->
 <div id="info-panel">
   <div id="info-card">
+    <div id="info-search-wrap"><input id="info-search" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ülke ara..."><div id="info-suggest"></div></div>
     <div id="info-card-hint">↓ Haritada bir ülkeye tıkla</div>
     <div id="info-country-header" style="display:none; align-items:center; gap:14px; margin-bottom:8px;">
       <div id="info-flag-display" style="font-size:52px; line-height:1; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.5));"></div>
@@ -5958,7 +5960,7 @@ function lbRenderList() {
         const pctHtml = (typeof d.pct === 'number') ? '<span class="lb-pct">' + d.pct + '%</span>' : '';
         return '<li class="' + cls + '">' +
           '<span class="lb-rank">' + medal + '</span>' +
-          '<span class="lb-nick">' + lbEscape(d.nickname || '???') + '</span>' +
+          '<span class="lb-nick">' + lbEscape(lbSafeNick(d.nickname)) + '</span>' +
           pctHtml +
           '<span class="lb-score">' + d.score + '</span></li>';
       }).join('');
@@ -5983,21 +5985,52 @@ function lbEscape(s) {
   return d.innerHTML;
 }
 
-const LB_BAD_WORDS = ['amk','aq','oc','orospu','orosp','piç','pic','sik','sikt','siker','yarrak','yarak','göt','got','amına','amina','amcık','amcik','ibne','puşt','pust','kahpe','salak','aptal','gerizekalı','gerizekali','mal','şerefsiz','serefsiz','fuck','shit','bitch','cunt','dick','pussy','asshole','nigger','nigga','fag','whore','slut','rape','nazi','hitler'];
+const LB_BAD_WORDS = [
+  // Türkçe
+  'amk','aq','oc','orospu','orosp','sik','siker','siktim','siktir','siktiğim','sikik','sikeyim','sikerim','siktir','yarrak','yarak','yarram','dalyarak','göt','got','götveren','gotveren','amcık','amcik','ibne','puşt','pust','kahpe','pezevenk','gavat','kaltak','sürtük','surtuk','orospuçocuğu','ananı','anani','godoş','godos','yavşak','yavsak','taşak','tasak','salak','aptal','gerizekalı','gerizekali','dangalak','mal','şerefsiz','serefsiz','haysiyetsiz','bok',
+  // İngilizce
+  'fuck','fck','fuk','shit','bitch','cunt','dick','dickhead','cock','cocksucker','pussy','asshole','arsehole','bastard','wanker','twat','whore','slut','rape','rapist','porn','porno','sex','nigger','nigga','nigg','faggot','fag','kike','chink','retard','nazi','hitler','isis','cum',
+  // Almanca / Fransızca / İspanyolca
+  'scheisse','scheiße','arschloch','hurensohn','fotze','wichser','merde','putain','salope','connard','encule','enculé','pute','puta','mierda','cabron','cabrón','joder','coño','pendejo','chingar','verga',
+  // Bağlantı / reklam
+  'http','https','www','.com','.net','.org','discord'
+];
+const LB_WHOLE = new Set(['ananı','anani','pust','puta','pute','verga','merde','joder','dickhead','mal']);
 function lbIsBadNickname(name) {
-  const norm = name.toLowerCase()
-    .replace(/ı/g,'i').replace(/İ/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g')
-    .replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c')
-    .replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/@/g,'a').replace(/\$/g,'s');
-  const squashed = norm.replace(/[^a-z]/g,'');
-  const words = norm.split(/[^a-z]+/).filter(Boolean);
-  const plain = w => w.toLowerCase().replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c');
+  if (!name) return false;
+  const base = String(name).normalize('NFKC').toLowerCase()
+    .replace(/ı/g,'i').replace(/İ/g,'i').replace(/ß/g,'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')              // aksan/çengel/nokta işaretlerini sil
+    .replace(/[\u200b-\u200f\u2060\ufeff]/g,'')                    // görünmez karakterler
+    .replace(/0/g,'o').replace(/1/g,'i').replace(/!/g,'i').replace(/3/g,'e').replace(/4/g,'a')
+    .replace(/5/g,'s').replace(/7/g,'t').replace(/@/g,'a').replace(/\$/g,'s').replace(/€/g,'e');
+  const collapse = s => s.replace(/(.)\1+/g,'$1');                 // "siiiktir" -> "siktir"
+  const clean = w => collapse(String(w).toLowerCase().replace(/ı/g,'i').replace(/ß/g,'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+  // Bağlantı kontrolü (nokta ve noktalama silinmeden önce)
+  if (/https?:|www\.|\.(com|net|org|ru|tk|gg|io)\b|discord/.test(base)) return true;
+  const letters = base.replace(/[^a-z]/g,'');
+  const squashed = collapse(letters);
+  // Kelimelere ayır; "a m k" gibi tek harfli parçaları birleştir
+  let words = base.split(/[^a-z]+/).filter(Boolean), merged = [], buf = '';
+  words.forEach(w => { if (w.length === 1) buf += w; else { if (buf) { merged.push(buf); buf=''; } merged.push(w); } });
+  if (buf) merged.push(buf);
+  const wordsC = merged.map(collapse);
   for (const raw of LB_BAD_WORDS) {
-    const w = plain(raw);
-    if (w.length <= 3) { if (words.includes(w)) return true; }   // kısa kelimeler sadece tam kelime olarak
+    const origLen = clean0(raw).length;
+    const w = clean(raw);
+    if (!w || /^[.]/.test(raw)) continue;
+    if (origLen <= 4 || LB_WHOLE.has(raw)) { if (wordsC.includes(w)) return true; }   // kısa/riskli kelimeler sadece tam kelime olarak (Beşiktaş, Amina, Grape gibi adlar engellenmesin)
     else if (squashed.includes(w)) return true;
   }
   return false;
+  function clean0(s){ return String(s).toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,''); }
+}
+// Tabloda gösterirken: uygunsuz ad yıldızlanır (eski/atlatılmış kayıtlar da görünmez)
+function lbSafeNick(name) {
+  const n = String(name == null ? '' : name);
+  if (!n) return '???';
+  return lbIsBadNickname(n) ? '*'.repeat(Math.min(Math.max(n.length, 3), 8)) : n;
 }
 
 function lbSubmitCurrentScore() {
@@ -6163,7 +6196,7 @@ function lbBrowserLoadTable() {
         const pctHtml = (typeof d.pct === 'number') ? '<span class="lb-pct">' + d.pct + '%</span>' : '';
         return '<li class="' + cls + '">' +
           '<span class="lb-rank">' + medal + '</span>' +
-          '<span class="lb-nick">' + lbEscape(d.nickname || '???') + '</span>' +
+          '<span class="lb-nick">' + lbEscape(lbSafeNick(d.nickname)) + '</span>' +
           pctHtml +
           '<span class="lb-score">' + d.score + '</span></li>';
       }).join('');
@@ -12189,6 +12222,1301 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') closePriva
     document.addEventListener('keydown',onKey);window.addEventListener('resize',onResize);
     show();
   };
+})();
+</script>
+
+<!-- ═══ EĞİTİCİ MOD ÜLKE ARAMA ═══ -->
+<style>
+#info-search-wrap{position:relative;margin-bottom:10px}
+#info-search{width:100%;box-sizing:border-box;background:rgba(57,255,136,0.05);border:1px solid var(--border);color:var(--accent);
+  font-family:'Space Mono',monospace;font-size:11px;padding:7px 9px;outline:none;letter-spacing:1px;transition:border-color .2s}
+#info-search:focus{border-color:var(--accent);background:rgba(57,255,136,0.08)}
+#info-search::placeholder{color:var(--dim);font-size:10px}
+#info-suggest{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;max-height:240px;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--accent);border-top:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#info-suggest button{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:transparent;border:none;
+  border-bottom:1px solid var(--border);color:var(--accent2);font-family:'Space Mono',monospace;font-size:11px;letter-spacing:1px;
+  padding:7px 9px;cursor:pointer}
+#info-suggest button:last-child{border-bottom:none}
+#info-suggest button:hover,#info-suggest button.on{background:rgba(57,255,136,0.12);color:var(--accent)}
+#info-suggest .is-none{padding:8px 9px;font-size:10px;color:var(--dim);letter-spacing:1px}
+#info-suggest .is-flag{display:inline-flex;width:22px;justify-content:center;flex-shrink:0}
+</style>
+<script>
+(function(){
+  var PH={tr:['Ülke ara...','Sonuç yok'],en:['Search country...','No results'],de:['Land suchen...','Keine Treffer'],
+    fr:['Rechercher un pays...','Aucun résultat'],es:['Buscar país...','Sin resultados'],ar:['ابحث عن دولة...','لا توجد نتائج'],zh:['搜索国家...','没有结果']};
+  var items=[],sel=-1;
+  function $(i){return document.getElementById(i);}
+  function L(){var l=(typeof currentLang!=='undefined')?currentLang:'tr';return PH[l]||PH.en;}
+  function setPh(){var i=$('info-search');if(i){i.placeholder=L()[0];i.setAttribute('aria-label',L()[0]);}}
+  function hide(){var s=$('info-suggest');if(s){s.style.display='none';s.innerHTML='';}items=[];sel=-1;}
+  function mark(){var b=$('info-suggest').querySelectorAll('button');b.forEach(function(x,k){x.classList.toggle('on',k===sel);});
+    if(b[sel])b[sel].scrollIntoView({block:'nearest'});}
+  function zoomTo(id){
+    try{
+      var el=countryPaths[id];if(!el||typeof svg==='undefined'||typeof zoom==='undefined')return;
+      var bb=el.getBBox(),sv=svg.node(),w=sv.clientWidth||window.innerWidth,h=sv.clientHeight||window.innerHeight;
+      var cx=bb.x+bb.width/2,cy=bb.y+bb.height/2;
+      var k=Math.min(0.55*w/Math.max(bb.width,4),0.55*h/Math.max(bb.height,4));
+      k=Math.max(1,Math.min(k,12));
+      svg.transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+    }catch(e){}
+  }
+  function pick(id,name){
+    $('info-search').value=name;hide();
+    showCountryInfo(+id);zoomTo(+id);
+    $('info-search').blur();
+  }
+  function render(q){
+    var box=$('info-suggest');
+    if(!q.trim()){hide();return;}
+    var m=[];try{m=getMatches(q)||[];}catch(e){}
+    m=m.slice(0,6);items=m;sel=m.length?0:-1;
+    box.innerHTML='';
+    if(!m.length){var n=document.createElement('div');n.className='is-none';n.textContent=L()[1];box.appendChild(n);}
+    m.forEach(function(it,k){
+      var b=document.createElement('button');b.type='button';
+      var f=document.createElement('span');f.className='is-flag';
+      try{f.innerHTML=getFlagImgHtml(+it[0],20);}catch(e){}
+      var s=document.createElement('span');s.textContent=it[1];
+      b.appendChild(f);b.appendChild(s);
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',function(){pick(it[0],it[1]);});
+      box.appendChild(b);
+    });
+    box.style.display='block';mark();
+  }
+  function init(){
+    var inp=$('info-search');if(!inp)return;
+    setPh();
+    inp.addEventListener('focus',setPh);
+    inp.addEventListener('input',function(){render(inp.value);});
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='ArrowDown'&&items.length){e.preventDefault();sel=(sel+1)%items.length;mark();}
+      else if(e.key==='ArrowUp'&&items.length){e.preventDefault();sel=(sel-1+items.length)%items.length;mark();}
+      else if(e.key==='Enter'){e.preventDefault();if(items[sel])pick(items[sel][0],items[sel][1]);}
+      else if(e.key==='Escape'){hide();}
+      e.stopPropagation();
+    });
+    document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('#info-search-wrap'))hide();});
+    // Moda girilince yer tutucuyu güncelle, moddan çıkınca/sıfırlanınca kutuyu temizle
+    if(typeof setMode==='function'){var _sm=setMode;window.setMode=function(){var r=_sm.apply(this,arguments);setPh();return r;};}
+    if(typeof hideInfoMode==='function'){var _hi=hideInfoMode;window.hideInfoMode=function(){var r=_hi.apply(this,arguments);inp.value='';hide();return r;};}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+
+
+<!-- ══════════════════════════════════════════════
+     YILBAŞI EFEKTİ: KAR YAĞIŞI, KAR BİRİKİMİ & KIZAKLI NOEL BABA
+     ══════════════════════════════════════════════ -->
+<style>
+  :root {
+    --xmas-snow-build: 0.4;
+  }
+
+  /* Üst çubuk yılbaşı aç/kapa tuşu */
+  #topbar #xmas-toggle {
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+    margin: 0 0 0 8px;
+    flex: 0 0 34px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--accent2);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  #topbar #xmas-toggle:hover {
+    border-color: var(--accent2);
+    background: rgba(0, 207, 255, 0.1);
+  }
+  #topbar #xmas-toggle.off {
+    opacity: 0.4;
+    filter: grayscale(1);
+  }
+
+  /* ── TUŞLAR & PANELLER ÜZERİNDE KAR BİRİKİMİ ── */
+  body:not(.xmas-off) .mode-tab,
+  body:not(.xmas-off) .region-btn,
+  body:not(.xmas-off) #topbar #lb-global-btn,
+  body:not(.xmas-off) #topbar #map-palette-btn,
+  body:not(.xmas-off) #topbar #theme-toggle,
+  body:not(.xmas-off) #topbar #xmas-toggle,
+  body:not(.xmas-off) #topbar #settings-btn,
+  body:not(.xmas-off) .panel-box,
+  body:not(.xmas-off) #timer-select-box,
+  body:not(.xmas-off) #timer-display,
+  body:not(.xmas-off) #stats-box,
+  body:not(.xmas-off) #progress-wrap,
+  body:not(.xmas-off) #question-box,
+  body:not(.xmas-off) #stats-box-quiz,
+  body:not(.xmas-off) #progress-wrap-quiz,
+  body:not(.xmas-off) #info-card,
+  body:not(.xmas-off) #physical-card,
+  body:not(.xmas-off) #physical-legend,
+  body:not(.xmas-off) #cityfunc-card,
+  body:not(.xmas-off) #map-controls .map-btn,
+  body:not(.xmas-off) #btn-next,
+  body:not(.xmas-off) #lang-box,
+  body:not(.xmas-off) .lang-btn,
+  body:not(.xmas-off) #tabu-card,
+  body:not(.xmas-off) #tabu-start-btn,
+  body:not(.xmas-off) #t2-clue-card,
+  body:not(.xmas-off) #t2-setup-btn,
+  body:not(.xmas-off) #lb-box {
+    position: relative;
+  }
+
+  /* Küçük ve orta tuşların üstündeki kar şapkası */
+  body:not(.xmas-off) .mode-tab::before,
+  body:not(.xmas-off) .region-btn::before,
+  body:not(.xmas-off) #topbar #lb-global-btn::before,
+  body:not(.xmas-off) #topbar #map-palette-btn::before,
+  body:not(.xmas-off) #topbar #theme-toggle::before,
+  body:not(.xmas-off) #topbar #xmas-toggle::before,
+  body:not(.xmas-off) #topbar #settings-btn::before,
+  body:not(.xmas-off) #map-controls .map-btn::before,
+  body:not(.xmas-off) #btn-next::before,
+  body:not(.xmas-off) .lang-btn::before,
+  body:not(.xmas-off) #tabu-start-btn::before,
+  body:not(.xmas-off) #t2-setup-btn::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: -5px;
+    height: 8px;
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20120%2018%22%20preserveAspectRatio=%22none%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%20%3Cstop%20offset=%220%25%22%20stop-color=%22%23ffffff%22/%3E%20%3Cstop%20offset=%2272%25%22%20stop-color=%22%23eef7ff%22/%3E%20%3Cstop%20offset=%22100%25%22%20stop-color=%22%23c9e4fa%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20d=%22M0%2C13%20C6%2C5%2018%2C2%2034%2C4%20C48%2C6%2056%2C9%2068%2C5%20C82%2C1%2098%2C2%20110%2C7%20C115%2C9%20118%2C11%20120%2C13%20L120%2C15%20C115%2C17%20109%2C13%20101%2C15%20C92%2C17%2086%2C12%2075%2C14%20C64%2C16%2056%2C12%2044%2C15%20C32%2C17%2024%2C13%2014%2C15%20C7%2C16%203%2C15%200%2C14%20Z%22%20fill=%22url%28%23g%29%22/%3E%20%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 3;
+    transform-origin: center bottom;
+    transform: scaleY(var(--xmas-snow-build));
+    transition: transform 1.6s ease, opacity 0.6s ease;
+    filter: drop-shadow(0 1px 2px rgba(130, 195, 255, 0.35));
+  }
+
+  /* Yan yana duran tuşlarda doğal çeşitlilik (bazılarında farklı şekil, bazılarında hafifçe daha az/fazla) */
+  body:not(.xmas-off) .mode-tab:nth-child(even)::before,
+  body:not(.xmas-off) .region-btn:nth-child(even)::before,
+  body:not(.xmas-off) .lang-btn:nth-child(even)::before {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20120%2018%22%20preserveAspectRatio=%22none%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%20%3Cstop%20offset=%220%25%22%20stop-color=%22%23ffffff%22/%3E%20%3Cstop%20offset=%2272%25%22%20stop-color=%22%23f0f8ff%22/%3E%20%3Cstop%20offset=%22100%25%22%20stop-color=%22%23c7e2f8%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20d=%22M0%2C12%20C8%2C3%2024%2C1%2042%2C5%20C58%2C9%2070%2C3%2088%2C3%20C103%2C3%20114%2C7%20120%2C12%20L120%2C15%20C112%2C16%20105%2C13%2094%2C15%20C83%2C17%2072%2C12%2058%2C14%20C46%2C16%2036%2C12%2022%2C15%20C12%2C17%205%2C15%200%2C14%20Z%22%20fill=%22url%28%23g%29%22/%3E%20%3C/svg%3E");
+  }
+  /* Bazı tuşların üstünde biraz daha az kar olsun ki doğal dursun */
+  body:not(.xmas-off) .mode-tab:nth-child(3n)::before,
+  body:not(.xmas-off) .region-btn:nth-child(3n+2)::before {
+    left: 6%;
+    right: 12%;
+    height: 7px;
+  }
+  /* Aktif sekmede kar biraz daha dolgun */
+  body:not(.xmas-off) .mode-tab.active::before,
+  body:not(.xmas-off) .region-btn.active::before {
+    left: -2px;
+    right: -2px;
+    top: -6px;
+    height: 9px;
+  }
+
+  /* Geniş panel, kutu ve kartların üstündeki kar birikimi */
+  body:not(.xmas-off) .panel-box::before,
+  body:not(.xmas-off) #timer-select-box::before,
+  body:not(.xmas-off) #timer-display::before,
+  body:not(.xmas-off) #stats-box::before,
+  body:not(.xmas-off) #progress-wrap::before,
+  body:not(.xmas-off) #question-box::before,
+  body:not(.xmas-off) #stats-box-quiz::before,
+  body:not(.xmas-off) #progress-wrap-quiz::before,
+  body:not(.xmas-off) #info-card::before,
+  body:not(.xmas-off) #physical-card::before,
+  body:not(.xmas-off) #physical-legend::before,
+  body:not(.xmas-off) #cityfunc-card::before,
+  body:not(.xmas-off) #lang-box::before,
+  body:not(.xmas-off) #tabu-card::before,
+  body:not(.xmas-off) #t2-clue-card::before,
+  body:not(.xmas-off) #lb-box::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: -6px;
+    height: 11px;
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20240%2022%22%20preserveAspectRatio=%22none%22%3E%20%3Cdefs%3E%20%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%20%3Cstop%20offset=%220%25%22%20stop-color=%22%23ffffff%22/%3E%20%3Cstop%20offset=%2270%25%22%20stop-color=%22%23edf6ff%22/%3E%20%3Cstop%20offset=%22100%25%22%20stop-color=%22%23c2dff7%22/%3E%20%3C/linearGradient%3E%20%3C/defs%3E%20%3Cpath%20d=%22M0%2C15%20C10%2C5%2028%2C2%2050%2C5%20C68%2C8%2078%2C11%2094%2C6%20C112%2C1%20132%2C2%20150%2C7%20C166%2C11%20178%2C4%20198%2C4%20C216%2C4%20230%2C8%20240%2C15%20L240%2C18%20C231%2C20%20222%2C15%20210%2C18%20C196%2C21%20186%2C15%20170%2C17%20C156%2C19%20146%2C15%20130%2C18%20C114%2C21%20102%2C15%2086%2C18%20C70%2C21%2058%2C15%2042%2C18%20C28%2C20%2014%2C16%200%2C17%20Z%22%20fill=%22url%28%23g%29%22/%3E%20%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    z-index: 4;
+    transform-origin: center bottom;
+    transform: scaleY(var(--xmas-snow-build));
+    transition: transform 1.8s ease, opacity 0.6s ease;
+    filter: drop-shadow(0 2px 3px rgba(110, 180, 245, 0.35));
+  }
+
+  /* Büyük modal/kartlarda biraz daha dolgun kar yığını */
+  body:not(.xmas-off) #lang-box::before,
+  body:not(.xmas-off) #tabu-card::before,
+  body:not(.xmas-off) #t2-clue-card::before,
+  body:not(.xmas-off) #lb-box::before {
+    top: -9px;
+    height: 14px;
+  }
+
+  /* Açık temada kar birikintilerinin belirgin kalması için ince soğuk gölge */
+  body.light-theme:not(.xmas-off) .mode-tab::before,
+  body.light-theme:not(.xmas-off) .region-btn::before,
+  body.light-theme:not(.xmas-off) #topbar button::before,
+  body.light-theme:not(.xmas-off) .panel-box::before,
+  body.light-theme:not(.xmas-off) #timer-select-box::before,
+  body.light-theme:not(.xmas-off) #timer-display::before,
+  body.light-theme:not(.xmas-off) #stats-box::before,
+  body.light-theme:not(.xmas-off) #progress-wrap::before,
+  body.light-theme:not(.xmas-off) #question-box::before,
+  body.light-theme:not(.xmas-off) #stats-box-quiz::before,
+  body.light-theme:not(.xmas-off) #progress-wrap-quiz::before,
+  body.light-theme:not(.xmas-off) #info-card::before,
+  body.light-theme:not(.xmas-off) #physical-card::before,
+  body.light-theme:not(.xmas-off) #physical-legend::before,
+  body.light-theme:not(.xmas-off) #cityfunc-card::before,
+  body.light-theme:not(.xmas-off) #map-controls .map-btn::before {
+    filter: drop-shadow(0 1px 2px rgba(35, 85, 120, 0.55));
+  }
+
+  /* Tıklanınca kar silkeleme efekti */
+  body:not(.xmas-off) .xmas-shaken::before {
+    transform: scaleY(0.18) !important;
+    opacity: 0.65;
+    transition: transform 0.22s ease-out, opacity 0.22s ease-out !important;
+  }
+
+  /* Ekran alt köşelerinde zarif kar birikintisi şeridi */
+  #xmas-ground-snow {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26px;
+    pointer-events: none;
+    z-index: 86;
+    transform-origin: center bottom;
+    transform: scaleY(var(--xmas-snow-build));
+    transition: transform 2s ease;
+    opacity: 0.88;
+  }
+  #xmas-ground-snow svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  body.light-theme #xmas-ground-snow {
+    filter: drop-shadow(0 -1px 3px rgba(55, 105, 145, 0.45));
+  }
+
+  /* Kar yağışı katmanı — tüm ekranlarda görünür, hiçbir tıklamayı engellemez */
+  #xmas-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 10005;
+  }
+
+  /* Kızaklı Noel Baba — haritanın üzerinde, üst bar / paneller / modalların arkasında */
+  #xmas-santa-wrap {
+    position: fixed;
+    top: 24%;
+    left: -380px;
+    width: 315px;
+    height: auto;
+    pointer-events: none;
+    z-index: 85;
+    opacity: 0;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 0 8px rgba(255, 220, 120, 0.45));
+  }
+  body.light-theme #xmas-santa-wrap {
+    filter: drop-shadow(0 2px 5px rgba(0, 30, 50, 0.45));
+  }
+
+  #xmas-santa-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+    animation: xmasGlide 2.4s ease-in-out infinite;
+  }
+  @keyframes xmasGlide {
+    0%, 100% { transform: translateY(0px) rotate(-1.2deg); }
+    50%      { transform: translateY(-8px) rotate(1.2deg); }
+  }
+
+  /* ── GERÇEKÇİ DÖRTNALA KOŞAN REN GEYİĞİ ANİMASYONLARI ── */
+  .deer-body,
+  .deer-head,
+  .deer-tail,
+  .deer-front-upper,
+  .deer-front-lower,
+  .deer-hind-upper,
+  .deer-hind-lower,
+  .sleigh-group,
+  .sleigh-reins {
+    transform-origin: 0px 0px;
+  }
+
+  /* Gövde sıçrayışı & eğimi (dörtnala yaylanma) */
+  .deer-body {
+    animation: deerGallopBody 0.56s ease-in-out infinite;
+  }
+  @keyframes deerGallopBody {
+    0%, 100% { transform: translateY(-4.5px) rotate(-6deg); }
+    25%      { transform: translateY(1px) rotate(3deg); }
+    50%      { transform: translateY(3.5px) rotate(6deg); }
+    75%      { transform: translateY(-1.5px) rotate(-3deg); }
+  }
+
+  /* Baş & boyun denge salınımı */
+  .deer-head {
+    animation: deerHeadBob 0.56s ease-in-out infinite;
+  }
+  @keyframes deerHeadBob {
+    0%, 100% { transform: rotate(5deg); }
+    50%      { transform: rotate(-6deg); }
+  }
+
+  /* Kuyruk hareketi */
+  .deer-tail {
+    animation: deerTailFlick 0.56s ease-in-out infinite;
+  }
+  @keyframes deerTailFlick {
+    0%, 100% { transform: rotate(-16deg); }
+    50%      { transform: rotate(18deg); }
+  }
+
+  /* Ön bacak üst (omuzdan ileri uzanıp göğüs altına çekilme) */
+  .deer-front-upper {
+    animation: deerFrontUpper 0.56s ease-in-out infinite;
+  }
+  @keyframes deerFrontUpper {
+    0%, 100% { transform: rotate(-54deg); }
+    25%      { transform: rotate(-10deg); }
+    50%      { transform: rotate(34deg); }
+    75%      { transform: rotate(-20deg); }
+  }
+
+  /* Ön bacak alt (dizden geriye kıvrılma ve açılma) */
+  .deer-front-lower {
+    animation: deerFrontLower 0.56s ease-in-out infinite;
+  }
+  @keyframes deerFrontLower {
+    0%, 100% { transform: rotate(10deg); }
+    25%      { transform: rotate(6deg); }
+    50%      { transform: rotate(80deg); }
+    75%      { transform: rotate(62deg); }
+  }
+
+  /* Arka bacak üst (karın altına toplanıp geriye güçlü tekme) */
+  .deer-hind-upper {
+    animation: deerHindUpper 0.56s ease-in-out infinite;
+  }
+  @keyframes deerHindUpper {
+    0%, 100% { transform: rotate(48deg); }
+    25%      { transform: rotate(8deg); }
+    50%      { transform: rotate(-40deg); }
+    75%      { transform: rotate(16deg); }
+  }
+
+  /* Arka bacak alt (eklemden öne toplanma ve tam geriye açılma) */
+  .deer-hind-lower {
+    animation: deerHindLower 0.56s ease-in-out infinite;
+  }
+  @keyframes deerHindLower {
+    0%, 100% { transform: rotate(12deg); }
+    25%      { transform: rotate(-38deg); }
+    50%      { transform: rotate(-24deg); }
+    75%      { transform: rotate(4deg); }
+  }
+
+  /* Kızak ve dizginlerin hafif ritmik sallanması */
+  .sleigh-group {
+    animation: sleighBounce 0.56s ease-in-out infinite;
+  }
+  @keyframes sleighBounce {
+    0%, 100% { transform: translateY(-1.5px) rotate(-1deg); }
+    50%      { transform: translateY(2px) rotate(1.2deg); }
+  }
+
+  .sleigh-reins {
+    animation: reinsWave 0.56s ease-in-out infinite;
+  }
+  @keyframes reinsWave {
+    0%, 100% { transform: translateY(-1px); }
+    50%      { transform: translateY(2px); }
+  }
+
+  /* Rudolph'un yanıp sönen kırmızı burnu */
+  .rudolph-nose {
+    animation: rudolphGlow 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes rudolphGlow {
+    from { opacity: 0.65; }
+    to   { opacity: 1; }
+  }
+
+  /* Arkadan dökülen yıldız parıltıları */
+  .santa-sparkle {
+    animation: sparklePulse 0.9s ease-in-out infinite alternate;
+  }
+  .santa-sparkle-2 {
+    animation: sparklePulse 1.15s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes sparklePulse {
+    from { opacity: 0.18; }
+    to   { opacity: 0.95; }
+  }
+
+  body.xmas-off #xmas-snow-canvas,
+  body.xmas-off #xmas-santa-wrap,
+  body.xmas-off #xmas-ground-snow {
+    display: none !important;
+  }
+
+  @media (max-width: 600px) {
+    #xmas-santa-wrap { width: 215px; }
+    #xmas-ground-snow { height: 18px; }
+  }
+</style>
+
+<canvas id="xmas-snow-canvas" aria-hidden="true"></canvas>
+
+<!-- Alt kenar köşe kar birikintisi -->
+<div id="xmas-ground-snow" aria-hidden="true">
+  <svg viewBox="0 0 1440 40" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="xmasGroundGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+        <stop offset="100%" stop-color="#cfe8ff" stop-opacity="0.88"/>
+      </linearGradient>
+    </defs>
+    <!-- Arka hafif gölge katmanı -->
+    <path d="M0,16 C90,6 190,14 290,28 C410,36 530,35 660,37 C790,38 920,35 1060,31 C1190,22 1310,8 1440,15 L1440,40 L0,40 Z" fill="#b7d9f7" opacity="0.45"/>
+    <!-- Ön parlak kar yığını -->
+    <path d="M0,18 C80,10 165,20 255,31 C360,38 490,37 640,38 C790,39 950,37 1100,33 C1220,25 1335,11 1440,19 L1440,40 L0,40 Z" fill="url(#xmasGroundGrad)"/>
+  </svg>
+</div>
+
+<div id="xmas-santa-wrap" aria-hidden="true">
+  <svg id="xmas-santa-svg" viewBox="0 0 435 120" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Çuval & Kızak Gradyanları -->
+      <radialGradient id="xmasSackGrad" cx="38%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#c68b53"/>
+        <stop offset="55%" stop-color="#965d2e"/>
+        <stop offset="100%" stop-color="#5d3515"/>
+      </radialGradient>
+      <linearGradient id="xmasSleighGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e02b33"/>
+        <stop offset="55%" stop-color="#b41720"/>
+        <stop offset="100%" stop-color="#780d14"/>
+      </linearGradient>
+      <linearGradient id="xmasGoldTrim" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fff0a6"/>
+        <stop offset="48%" stop-color="#f7c948"/>
+        <stop offset="100%" stop-color="#c48a14"/>
+      </linearGradient>
+      <linearGradient id="xmasCoatGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#eb3434"/>
+        <stop offset="100%" stop-color="#a8151d"/>
+      </linearGradient>
+      <!-- Hediye Kutusu Gradyanları -->
+      <linearGradient id="giftGreenF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2ecc71"/>
+        <stop offset="100%" stop-color="#148043"/>
+      </linearGradient>
+      <linearGradient id="giftGreenS" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#167a40"/>
+        <stop offset="100%" stop-color="#0c4d27"/>
+      </linearGradient>
+      <linearGradient id="giftBlueF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4da6ff"/>
+        <stop offset="100%" stop-color="#1b5ea8"/>
+      </linearGradient>
+      <linearGradient id="giftBlueS" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1a5294"/>
+        <stop offset="100%" stop-color="#0f3360"/>
+      </linearGradient>
+      <linearGradient id="giftGoldF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffe169"/>
+        <stop offset="100%" stop-color="#d49312"/>
+      </linearGradient>
+      <linearGradient id="giftGoldS" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#b8780a"/>
+        <stop offset="100%" stop-color="#7d4f04"/>
+      </linearGradient>
+      <linearGradient id="giftRedF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ff5268"/>
+        <stop offset="100%" stop-color="#b51731"/>
+      </linearGradient>
+      <linearGradient id="giftRedS" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#9c142a"/>
+        <stop offset="100%" stop-color="#610918"/>
+      </linearGradient>
+      <linearGradient id="giftPurpleF" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#c07aff"/>
+        <stop offset="100%" stop-color="#7329b8"/>
+      </linearGradient>
+      <linearGradient id="giftPurpleS" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#60209e"/>
+        <stop offset="100%" stop-color="#3c1166"/>
+      </linearGradient>
+      <radialGradient id="teddyFur" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#d99a5b"/>
+        <stop offset="100%" stop-color="#8c5423"/>
+      </radialGradient>
+    </defs>
+    <!-- Yıldız Parıltı İzi -->
+    <g class="santa-sparkle" fill="#ffe680">
+      <circle cx="10" cy="70" r="2.2" opacity="0.5"/>
+      <circle cx="28" cy="60" r="1.7" opacity="0.75"/>
+      <circle cx="46" cy="76" r="2.5" opacity="0.6"/>
+      <path d="M20 48 l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z" opacity="0.8"/>
+      <path d="M56 50 l1.5 3 3 1.5 -3 1.5 -1.5 3 -1.5 -3 -3 -1.5 3 -1.5z" opacity="0.9"/>
+    </g>
+    <g class="santa-sparkle-2" fill="#fff5b8">
+      <circle cx="38" cy="48" r="1.5" opacity="0.7"/>
+      <circle cx="66" cy="64" r="1.9" opacity="0.8"/>
+      <circle cx="195" cy="84" r="1.6" opacity="0.6"/>
+      <circle cx="272" cy="78" r="1.5" opacity="0.65"/>
+      <circle cx="348" cy="70" r="1.7" opacity="0.7"/>
+      <path d="M35 80 l1.4 2.8 2.8 1.4 -2.8 1.4 -1.4 2.8 -1.4 -2.8 -2.8 -1.4 2.8 -1.4z" opacity="0.75"/>
+    </g>
+
+    <!-- KIZAK & NOEL BABA -->
+    <g class="sleigh-group">
+      <!-- Kızak İç Arka Duvar (derinlik hissi için hediyelerin arkasında) -->
+      <path d="M74 71 Q75 56 85 60 L122 65 L122 80 L78 80 Z" fill="#5e0b12"/>
+
+      <!-- GERÇEKÇİ HEDİYE ÇUVALI (kumaş kıvrımlı, ip bağlı) -->
+      <g>
+        <!-- Çuvalın büzülmüş üst yakası -->
+        <path d="M81 48 Q84 40 90 43 Q96 38 102 43 Q109 40 112 48 L108 52 L84 52 Z" fill="#824c22"/>
+        <!-- Çuvalın şişkin gövdesi -->
+        <path d="M74 63 C72 52 79 45 93 45 C106 45 115 51 116 64 C116 74 107 79 95 79 C82 79 75 74 74 63 Z" fill="url(#xmasSackGrad)" stroke="#4c2a10" stroke-width="0.7"/>
+        <!-- Kumaş kıvrımları ve gölgeler -->
+        <path d="M82 50 Q80 61 84 72" fill="none" stroke="#4f2c11" stroke-width="1" opacity="0.55" stroke-linecap="round"/>
+        <path d="M96 49 Q94 61 97 73" fill="none" stroke="#4f2c11" stroke-width="0.9" opacity="0.45" stroke-linecap="round"/>
+        <path d="M107 52 Q110 61 107 71" fill="none" stroke="#4f2c11" stroke-width="0.9" opacity="0.45" stroke-linecap="round"/>
+        <path d="M78 59 Q83 51 92 50" fill="none" stroke="#e4b37e" stroke-width="1.2" opacity="0.4" stroke-linecap="round"/>
+        <!-- Çuval ağzı altın ipi -->
+        <path d="M82 49 Q96 53 111 49" fill="none" stroke="#f7c948" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+
+      <!-- ÇUVALDAN TAŞAN GERÇEKÇİ HEDİYELER (ARKA KATMAN) -->
+      <!-- 1. Şeker Kamışı (Candy Cane) -->
+      <g transform="translate(77, 37) rotate(-24)">
+        <path d="M2 15 L2 4 C2 0.5 7 0.5 7 4 C7 5.5 6 6.2 5.3 6.2" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M2 14 L2 4 C2 0.5 7 0.5 7 4 C7 5.5 6 6.2 5.3 6.2" fill="none" stroke="#e62236" stroke-width="3.2" stroke-dasharray="2.4 2.6" stroke-linecap="butt"/>
+        <path d="M1.1 13 L1.1 4.2" fill="none" stroke="#ffffff" stroke-width="0.7" opacity="0.65" stroke-linecap="round"/>
+      </g>
+
+      <!-- 2. Mavi 3D Hediye Kutusu (gümüş kurdele & fiyonk) -->
+      <g transform="translate(81, 34) rotate(-14)">
+        <!-- Gölge / arka kenar -->
+        <polygon points="0,4 11,4 11,16 0,16" fill="url(#giftBlueF)"/>
+        <polygon points="11,4 15,2.3 15,14.3 11,16" fill="url(#giftBlueS)"/>
+        <polygon points="0,4 4,2.3 15,2.3 11,4" fill="#7ac0ff"/>
+        <!-- Kapak kenarı ve gölgesi -->
+        <rect x="-0.5" y="3.5" width="11.8" height="2.4" rx="0.4" fill="#5cb0ff"/>
+        <polygon points="11.3,3.5 15.4,1.9 15.4,4.2 11.3,5.9" fill="#1d5ca3"/>
+        <line x1="0" y1="6.1" x2="11" y2="6.1" stroke="#0c2a4d" stroke-width="0.6" opacity="0.5"/>
+        <!-- Gümüş kurdele -->
+        <rect x="4.5" y="3.5" width="2" height="12.5" fill="#f0f6ff"/>
+        <polygon points="12.6,2.7 13.9,2.2 13.9,14.8 12.6,15.3" fill="#cdd9e8"/>
+        <polygon points="4.5,3.5 8.5,1.9 10.5,1.9 6.5,3.5" fill="#ffffff"/>
+        <!-- 3D Fiyonk -->
+        <path d="M7.5,2.3 C5.2,-1.4 1.6,0.2 4.6,2.5 Z" fill="#ffffff" stroke="#b8cde0" stroke-width="0.35"/>
+        <path d="M7.5,2.3 C9.8,-1.6 13.2,-0.1 10.2,2.4 Z" fill="#e6f0fa" stroke="#b8cde0" stroke-width="0.35"/>
+        <circle cx="7.5" cy="2.3" r="1.2" fill="#ffffff"/>
+      </g>
+
+      <!-- 3. Çuvaldan Bakan Peluş Oyuncak Ayı -->
+      <g transform="translate(97, 36) rotate(5)">
+        <circle cx="-4.3" cy="-4.2" r="2.3" fill="#8c5423"/>
+        <circle cx="-4.3" cy="-4.2" r="1.2" fill="#e6b88a"/>
+        <circle cx="4.3" cy="-4.2" r="2.3" fill="#8c5423"/>
+        <circle cx="4.3" cy="-4.2" r="1.2" fill="#e6b88a"/>
+        <circle cx="0" cy="0" r="5.3" fill="url(#teddyFur)"/>
+        <ellipse cx="0" cy="1.8" rx="2.6" ry="2" fill="#ecc496"/>
+        <ellipse cx="0" cy="1.1" rx="1.1" ry="0.75" fill="#2d1608"/>
+        <circle cx="-1.9" cy="-1.1" r="0.75" fill="#1a0c04"/>
+        <circle cx="1.9" cy="-1.1" r="0.75" fill="#1a0c04"/>
+        <circle cx="-2.1" cy="-1.3" r="0.25" fill="#ffffff"/>
+        <circle cx="1.7" cy="-1.3" r="0.25" fill="#ffffff"/>
+        <!-- Küçük kırmızı papyon -->
+        <path d="M0,5.2 L-3,4 L-3,6.4 Z M0,5.2 L3,4 L3,6.4 Z" fill="#e62838"/>
+        <circle cx="0" cy="5.2" r="0.9" fill="#ff707d"/>
+      </g>
+
+      <!-- ORTA & ÖN KATMAN 3D HEDİYE KUTULARI -->
+      <!-- 4. Zümrüt Yeşil 3D Hediye Kutusu (altın kurdeleli, ana kutu) -->
+      <g transform="translate(84, 48) rotate(-6)">
+        <!-- Kutu yüzleri -->
+        <polygon points="0,4.5 13,4.5 13,18 0,18" fill="url(#giftGreenF)"/>
+        <polygon points="13,4.5 17.5,2.5 17.5,16 13,18" fill="url(#giftGreenS)"/>
+        <polygon points="0,4.5 4.5,2.5 17.5,2.5 13,4.5" fill="#52e38d"/>
+        <!-- Hafif çapraz hediye kağıdı parlaklığı -->
+        <line x1="1.5" y1="17" x2="11.5" y2="7" stroke="#ffffff" stroke-width="0.9" opacity="0.16"/>
+        <!-- Kapak çıkıntısı ve alt gölge -->
+        <rect x="-0.6" y="3.8" width="14" height="2.7" rx="0.4" fill="#3ad97c"/>
+        <polygon points="13.4,3.8 18,1.9 18,4.5 13.4,6.5" fill="#1a8f4c"/>
+        <line x1="0" y1="6.7" x2="13" y2="6.7" stroke="#083d1e" stroke-width="0.7" opacity="0.55"/>
+        <!-- Altın kurdele (ön, yan, üst) -->
+        <rect x="5.4" y="3.8" width="2.3" height="14.2" fill="url(#xmasGoldTrim)"/>
+        <rect x="0" y="10.4" width="13" height="2" fill="url(#xmasGoldTrim)"/>
+        <polygon points="14.8,3.2 16.3,2.5 16.3,16.5 14.8,17.2" fill="#d9a120"/>
+        <polygon points="13,10.4 17.5,8.4 17.5,10.3 13,12.4" fill="#d9a120"/>
+        <polygon points="5.4,3.8 9.9,1.9 12.1,1.9 7.7,3.8" fill="#ffe985"/>
+        <!-- 3D Altın Fiyonk -->
+        <path d="M8.8,2.5 C6.1,-1.8 2,-0.1 5.3,2.7 Z" fill="#ffe57a" stroke="#b57d0b" stroke-width="0.35"/>
+        <path d="M8.8,2.5 C11.5,-1.9 15.4,-0.2 11.9,2.6 Z" fill="#f5bd2e" stroke="#b57d0b" stroke-width="0.35"/>
+        <path d="M8.5,2.7 L6.3,5.2 M9.2,2.7 L11.4,5.1" stroke="#f7c948" stroke-width="1.1" stroke-linecap="round"/>
+        <circle cx="8.8" cy="2.6" r="1.4" fill="#fff1a8" stroke="#b57d0b" stroke-width="0.3"/>
+      </g>
+
+      <!-- 5. Altın Sarısı 3D Hediye Kutusu (kırmızı kurdeleli, sağ taraf) -->
+      <g transform="translate(101, 47) rotate(11)">
+        <polygon points="0,4 11.5,4 11.5,16.5 0,16.5" fill="url(#giftGoldF)"/>
+        <polygon points="11.5,4 15.5,2.2 15.5,14.7 11.5,16.5" fill="url(#giftGoldS)"/>
+        <polygon points="0,4 4,2.2 15.5,2.2 11.5,4" fill="#fff099"/>
+        <!-- İnce desen çizgileri -->
+        <line x1="2.3" y1="6.5" x2="2.3" y2="16" stroke="#ffffff" stroke-width="0.7" opacity="0.25"/>
+        <line x1="9.2" y1="6.5" x2="9.2" y2="16" stroke="#ffffff" stroke-width="0.7" opacity="0.25"/>
+        <!-- Kapak -->
+        <rect x="-0.5" y="3.5" width="12.4" height="2.4" rx="0.4" fill="#ffe670"/>
+        <polygon points="11.9,3.5 16,1.8 16,4.1 11.9,5.9" fill="#c2800c"/>
+        <line x1="0" y1="6.1" x2="11.5" y2="6.1" stroke="#7a4c03" stroke-width="0.6" opacity="0.5"/>
+        <!-- Kırmızı saten kurdele -->
+        <rect x="4.8" y="3.5" width="2.1" height="13" fill="#e62236"/>
+        <rect x="0" y="9.5" width="11.5" height="1.8" fill="#e62236"/>
+        <polygon points="13,2.9 14.3,2.3 14.3,15.2 13,15.8" fill="#a81322"/>
+        <polygon points="4.8,3.5 8.8,1.8 10.8,1.8 6.9,3.5" fill="#ff5c6c"/>
+        <!-- Kırmızı Fiyonk -->
+        <path d="M7.8,2.2 C5.4,-1.5 1.8,0 4.8,2.4 Z" fill="#ff475a" stroke="#8f0d1b" stroke-width="0.35"/>
+        <path d="M7.8,2.2 C10.3,-1.6 13.7,0 10.6,2.4 Z" fill="#d91e32" stroke="#8f0d1b" stroke-width="0.35"/>
+        <circle cx="7.8" cy="2.3" r="1.25" fill="#ff707f"/>
+      </g>
+
+      <!-- 6. Mor/Eflatun 3D Küçük Hediye Kutusu (sol ön kenarda) -->
+      <g transform="translate(74, 55) rotate(-12)">
+        <polygon points="0,3.5 9.5,3.5 9.5,13 0,13" fill="url(#giftPurpleF)"/>
+        <polygon points="9.5,3.5 13,2 13,11.5 9.5,13" fill="url(#giftPurpleS)"/>
+        <polygon points="0,3.5 3.5,2 13,2 9.5,3.5" fill="#d8a8ff"/>
+        <!-- Kapak -->
+        <rect x="-0.4" y="3" width="10.2" height="2" rx="0.3" fill="#ca8cff"/>
+        <line x1="0" y1="5.2" x2="9.5" y2="5.2" stroke="#360e5c" stroke-width="0.55" opacity="0.5"/>
+        <!-- Beyaz/Pembe kurdele -->
+        <rect x="3.9" y="3" width="1.8" height="10" fill="#fff5cc"/>
+        <polygon points="10.8,2.5 12,2 12,11.9 10.8,12.4" fill="#e6d39c"/>
+        <!-- Minik fiyonk -->
+        <path d="M6.4,1.9 C4.5,-1 1.8,0.2 4.2,2.1 Z" fill="#fff8db"/>
+        <path d="M6.4,1.9 C8.3,-1 11,0.2 8.6,2.1 Z" fill="#f5e3a6"/>
+        <circle cx="6.4" cy="2" r="1" fill="#ffffff"/>
+      </g>
+
+      <!-- 7. Kırmızı Küçük Hediye Kutusu (ön-orta vurgu, beyaz kurdele) -->
+      <g transform="translate(94, 59) rotate(4)">
+        <polygon points="0,3 10.5,3 10.5,12.5 0,12.5" fill="url(#giftRedF)"/>
+        <polygon points="10.5,3 13.8,1.6 13.8,11.1 10.5,12.5" fill="url(#giftRedS)"/>
+        <polygon points="0,3 3.3,1.6 13.8,1.6 10.5,3" fill="#ff8090"/>
+        <rect x="4.3" y="2.8" width="1.9" height="9.7" fill="#fff9ed"/>
+        <polygon points="11.7,2.1 12.8,1.7 12.8,11.5 11.7,12" fill="#e0d6c3"/>
+        <path d="M6.9,1.7 C5,-1.1 2.2,0.1 4.6,1.9 Z" fill="#ffffff"/>
+        <path d="M6.9,1.7 C8.8,-1.1 11.5,0.1 9.1,1.9 Z" fill="#f0e8da"/>
+        <circle cx="6.9" cy="1.7" r="1" fill="#ffffff"/>
+      </g>
+
+      <!-- Çobanpüskülü (Holly) Yaprağı & Kırmızı Meyveler -->
+      <g transform="translate(111, 63) rotate(12)">
+        <path d="M0,0 C-4,-2 -6,-5 -2,-6 C0,-4 2,-3 0,0 Z" fill="#1b8a42"/>
+        <path d="M0,0 C4,-2 7,-4 4,-7 C1,-5 -1,-3 0,0 Z" fill="#25a852"/>
+        <circle cx="-0.8" cy="-1.2" r="1.2" fill="#ff2a44"/>
+        <circle cx="1.2" cy="-1.4" r="1.2" fill="#e61c34"/>
+        <circle cx="0.2" cy="-2.8" r="1.1" fill="#ff4d63"/>
+      </g>
+
+      <!-- Noel Baba Gövde & Baş -->
+      <ellipse cx="127" cy="62" rx="13" ry="15" fill="url(#xmasCoatGrad)"/>
+      <!-- Beyaz kürk düğme şeridi -->
+      <rect x="125" y="49" width="3.5" height="22" rx="1.6" fill="#ffffff" opacity="0.92"/>
+      <!-- Kemer -->
+      <rect x="117" y="60" width="19" height="4" rx="2" fill="#1e1e1e"/>
+      <rect x="124.5" y="59.4" width="4.6" height="5.2" rx="1" fill="url(#xmasGoldTrim)"/>
+      <!-- Baş, sakal, şapka -->
+      <circle cx="128" cy="42" r="7.5" fill="#ffd6ba"/>
+      <circle cx="131.5" cy="41.2" r="0.8" fill="#1a1a1a"/>
+      <circle cx="132.8" cy="43.1" r="1.2" fill="#ff8f8f" opacity="0.7"/>
+      <path d="M122.5 45 Q130 56.5 137.5 46 Q131 50.5 122.5 45 Z" fill="#ffffff"/>
+      <path d="M120 39 Q127 24 136 37 Z" fill="#d62828"/>
+      <ellipse cx="127.5" cy="38" rx="8.6" ry="2.6" fill="#ffffff"/>
+      <circle cx="119" cy="30" r="2.9" fill="#ffffff"/>
+      <line x1="135" y1="56" x2="150" y2="52" stroke="#d62828" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="150.5" cy="52" r="2.4" fill="#ffffff"/>
+
+      <!-- Kızak Gövdesi (Hediyelerin altını örten ön panel + altın süsleme) -->
+      <path d="M72 70 Q76 89 97 89 L147 89 Q161 89 165 71 L157 67 Q148 75 139 71 L90 71 Q81 64 72 70 Z" fill="url(#xmasSleighGrad)" stroke="url(#xmasGoldTrim)" stroke-width="1.8"/>
+      <!-- Kızak yan altın kıvrım süsü -->
+      <path d="M83 78 Q96 85 112 79 Q128 73 145 81 Q152 84 156 76" fill="none" stroke="#ffd86b" stroke-width="1.35" opacity="0.85" stroke-linecap="round"/>
+      <circle cx="96" cy="81" r="1.4" fill="#ffe694" opacity="0.85"/>
+      <circle cx="128" cy="77" r="1.4" fill="#ffe694" opacity="0.85"/>
+      <!-- Kızak Alt Demirleri -->
+      <path d="M70 96 L154 96 Q167 96 171 83" fill="none" stroke="url(#xmasGoldTrim)" stroke-width="3.1" stroke-linecap="round"/>
+      <line x1="93" y1="89" x2="91" y2="96" stroke="#f7c948" stroke-width="2.5"/>
+      <line x1="140" y1="89" x2="140" y2="96" stroke="#f7c948" stroke-width="2.5"/>
+    </g>
+
+    <!-- Dizgin İpleri -->
+    <g class="sleigh-reins">
+      <path d="M150 52 Q190 66 244 62 Q284 62 322 54 Q360 54 398 46" fill="none" stroke="#ffd166" stroke-width="1.35" stroke-dasharray="3 2" opacity="0.88"/>
+      <path d="M161 73 Q196 76 238 66 Q276 66 316 58 Q354 58 394 50" fill="none" stroke="#e63946" stroke-width="1.1" opacity="0.65"/>
+    </g>
+
+    <!-- KOŞAN REN GEYİKLERİ (3 GEYİK — FARKLI KOŞU FAZLARINDA) -->
+    <g transform="translate(225, 62)">
+      <g class="deer-body" style="animation-delay:0.00s">
+        <!-- Arka Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(-14, 5)">
+          <g class="deer-hind-upper" style="animation-delay:-0.08s">
+            <path d="M-3,-2 C-5,4 -5,8 -3.5,11.5 L0.8,11.5 C2.2,6.5 3,2 2.2,-2 Z" fill="#5a3210"/>
+            <g transform="translate(-1.6, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:-0.08s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#5a3210"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(12.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:-0.08s">
+            <path d="M-2.5,-2 L-1.9,11 L1.9,11 L2.6,-2 Z" fill="#5a3210"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:-0.08s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#5a3210"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Kuyruk -->
+        <g transform="translate(-19, -1)">
+          <g class="deer-tail" style="animation-delay:-0.06s">
+            <path d="M0,0 C-5.5,-3.5 -9,-1 -7.5,2.2 C-5.5,4.2 -1.2,3 0.5,1 Z" fill="#f7f7f0"/>
+          </g>
+        </g>
+
+        <!-- Gövde -->
+        <path d="M-20,2 C-20,-5.5 -12,-9 0,-7.5 C8,-6.5 14,-8 19,-4 C23,-0.5 21.5,6.5 15.5,9 C8.5,11 -6,10 -15,8 C-19,7 -20.5,5 -20,2 Z" fill="#844e20"/>
+        <path d="M-12,6.8 C-3,9.8 8,9.8 15,6.8 C8.5,8.6 -3,8.2 -12,6.8 Z" fill="#d8ae82" opacity="0.58"/>
+
+        <!-- Boyun, Baş, Boynuz ve Koşum -->
+        <g transform="translate(15.5, -2)">
+          <g class="deer-head" style="animation-delay:-0.04s">
+            <path d="M-4,5.5 C0,-2 4,-10 9,-15.5 L15.5,-12.5 C12.5,-5 10.5,2 6.5,7.5 Z" fill="#844e20"/>
+            <path d="M-1.5,2.5 L8,5.5" stroke="#e63946" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="8.5" cy="6.6" r="2.2" fill="#ffd166"/>
+            <path d="M8,-15.5 C11,-18.5 16.5,-17.5 22.5,-13 C24.2,-11.8 24,-9 21,-8.2 L13,-8.2 C9,-8.2 7,-11.2 8,-15.5 Z" fill="#844e20"/>
+            <path d="M9,-15.5 C5,-20.5 3.8,-16.5 7.8,-13.2 Z" fill="#5a3210"/>
+            <circle cx="15.5" cy="-13.4" r="1.15" fill="#1a0c04"/>
+            <path d="M10,-16.2 C9,-22.5 5.5,-27 3,-29.2 M7.2,-22.5 L11,-25.2 M12.2,-16.2 C13.5,-22.5 16.5,-26.5 19.5,-28.5 M14.5,-21.5 L12.2,-25.2 M16.5,-24.2 L19.8,-23" stroke="#e5ba86" stroke-width="1.75" stroke-linecap="round" fill="none"/>
+            <circle cx="22.8" cy="-11" r="1.4" fill="#231207"/>
+          </g>
+        </g>
+
+        <!-- Arka Yakın Bacak -->
+        <g transform="translate(-11.5, 5)">
+          <g class="deer-hind-upper" style="animation-delay:0.00s">
+            <path d="M-3.2,-2 C-5.2,4 -5,8.5 -3.5,11.5 L1,11.5 C2.4,6.5 3.2,2 2.4,-2 Z" fill="#844e20"/>
+            <g transform="translate(-1.5, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:0.00s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#844e20"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Yakın Bacak -->
+        <g transform="translate(14.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:0.00s">
+            <path d="M-2.6,-2 L-2,11 L2,11 L2.7,-2 Z" fill="#844e20"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:0.00s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#844e20"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(302, 54)">
+      <g class="deer-body" style="animation-delay:-0.19s">
+        <!-- Arka Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(-14, 5)">
+          <g class="deer-hind-upper" style="animation-delay:-0.27s">
+            <path d="M-3,-2 C-5,4 -5,8 -3.5,11.5 L0.8,11.5 C2.2,6.5 3,2 2.2,-2 Z" fill="#633814"/>
+            <g transform="translate(-1.6, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:-0.27s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#633814"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(12.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:-0.27s">
+            <path d="M-2.5,-2 L-1.9,11 L1.9,11 L2.6,-2 Z" fill="#633814"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:-0.27s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#633814"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Kuyruk -->
+        <g transform="translate(-19, -1)">
+          <g class="deer-tail" style="animation-delay:-0.25s">
+            <path d="M0,0 C-5.5,-3.5 -9,-1 -7.5,2.2 C-5.5,4.2 -1.2,3 0.5,1 Z" fill="#f7f7f0"/>
+          </g>
+        </g>
+
+        <!-- Gövde -->
+        <path d="M-20,2 C-20,-5.5 -12,-9 0,-7.5 C8,-6.5 14,-8 19,-4 C23,-0.5 21.5,6.5 15.5,9 C8.5,11 -6,10 -15,8 C-19,7 -20.5,5 -20,2 Z" fill="#915826"/>
+        <path d="M-12,6.8 C-3,9.8 8,9.8 15,6.8 C8.5,8.6 -3,8.2 -12,6.8 Z" fill="#deb488" opacity="0.58"/>
+
+        <!-- Boyun, Baş, Boynuz ve Koşum -->
+        <g transform="translate(15.5, -2)">
+          <g class="deer-head" style="animation-delay:-0.23s">
+            <path d="M-4,5.5 C0,-2 4,-10 9,-15.5 L15.5,-12.5 C12.5,-5 10.5,2 6.5,7.5 Z" fill="#915826"/>
+            <path d="M-1.5,2.5 L8,5.5" stroke="#e63946" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="8.5" cy="6.6" r="2.2" fill="#ffd166"/>
+            <path d="M8,-15.5 C11,-18.5 16.5,-17.5 22.5,-13 C24.2,-11.8 24,-9 21,-8.2 L13,-8.2 C9,-8.2 7,-11.2 8,-15.5 Z" fill="#915826"/>
+            <path d="M9,-15.5 C5,-20.5 3.8,-16.5 7.8,-13.2 Z" fill="#633814"/>
+            <circle cx="15.5" cy="-13.4" r="1.15" fill="#1a0c04"/>
+            <path d="M10,-16.2 C9,-22.5 5.5,-27 3,-29.2 M7.2,-22.5 L11,-25.2 M12.2,-16.2 C13.5,-22.5 16.5,-26.5 19.5,-28.5 M14.5,-21.5 L12.2,-25.2 M16.5,-24.2 L19.8,-23" stroke="#e5ba86" stroke-width="1.75" stroke-linecap="round" fill="none"/>
+            <circle cx="22.8" cy="-11" r="1.4" fill="#231207"/>
+          </g>
+        </g>
+
+        <!-- Arka Yakın Bacak -->
+        <g transform="translate(-11.5, 5)">
+          <g class="deer-hind-upper" style="animation-delay:-0.19s">
+            <path d="M-3.2,-2 C-5.2,4 -5,8.5 -3.5,11.5 L1,11.5 C2.4,6.5 3.2,2 2.4,-2 Z" fill="#915826"/>
+            <g transform="translate(-1.5, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:-0.19s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#915826"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Yakın Bacak -->
+        <g transform="translate(14.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:-0.19s">
+            <path d="M-2.6,-2 L-2,11 L2,11 L2.7,-2 Z" fill="#915826"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:-0.19s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#915826"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(379, 46)">
+      <g class="deer-body" style="animation-delay:-0.37s">
+        <!-- Arka Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(-14, 5)">
+          <g class="deer-hind-upper" style="animation-delay:-0.45s">
+            <path d="M-3,-2 C-5,4 -5,8 -3.5,11.5 L0.8,11.5 C2.2,6.5 3,2 2.2,-2 Z" fill="#6d3e17"/>
+            <g transform="translate(-1.6, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:-0.45s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#6d3e17"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Uzak Bacak (derinlik için koyu ton) -->
+        <g transform="translate(12.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:-0.45s">
+            <path d="M-2.5,-2 L-1.9,11 L1.9,11 L2.6,-2 Z" fill="#6d3e17"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:-0.45s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#6d3e17"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Kuyruk -->
+        <g transform="translate(-19, -1)">
+          <g class="deer-tail" style="animation-delay:-0.43s">
+            <path d="M0,0 C-5.5,-3.5 -9,-1 -7.5,2.2 C-5.5,4.2 -1.2,3 0.5,1 Z" fill="#f7f7f0"/>
+          </g>
+        </g>
+
+        <!-- Gövde -->
+        <path d="M-20,2 C-20,-5.5 -12,-9 0,-7.5 C8,-6.5 14,-8 19,-4 C23,-0.5 21.5,6.5 15.5,9 C8.5,11 -6,10 -15,8 C-19,7 -20.5,5 -20,2 Z" fill="#9e622d"/>
+        <path d="M-12,6.8 C-3,9.8 8,9.8 15,6.8 C8.5,8.6 -3,8.2 -12,6.8 Z" fill="#e5bd92" opacity="0.58"/>
+
+        <!-- Boyun, Baş, Boynuz ve Koşum -->
+        <g transform="translate(15.5, -2)">
+          <g class="deer-head" style="animation-delay:-0.41s">
+            <path d="M-4,5.5 C0,-2 4,-10 9,-15.5 L15.5,-12.5 C12.5,-5 10.5,2 6.5,7.5 Z" fill="#9e622d"/>
+            <path d="M-1.5,2.5 L8,5.5" stroke="#e63946" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="8.5" cy="6.6" r="2.2" fill="#ffd166"/>
+            <path d="M8,-15.5 C11,-18.5 16.5,-17.5 22.5,-13 C24.2,-11.8 24,-9 21,-8.2 L13,-8.2 C9,-8.2 7,-11.2 8,-15.5 Z" fill="#9e622d"/>
+            <path d="M9,-15.5 C5,-20.5 3.8,-16.5 7.8,-13.2 Z" fill="#6d3e17"/>
+            <circle cx="15.5" cy="-13.4" r="1.15" fill="#1a0c04"/>
+            <path d="M10,-16.2 C9,-22.5 5.5,-27 3,-29.2 M7.2,-22.5 L11,-25.2 M12.2,-16.2 C13.5,-22.5 16.5,-26.5 19.5,-28.5 M14.5,-21.5 L12.2,-25.2 M16.5,-24.2 L19.8,-23" stroke="#e5ba86" stroke-width="1.75" stroke-linecap="round" fill="none"/>
+            <circle class="rudolph-nose" cx="23.2" cy="-11" r="5" fill="rgba(255,35,55,0.38)"/><circle class="rudolph-nose" cx="23.2" cy="-11" r="2.5" fill="#ff2442"/><circle cx="22.5" cy="-11.7" r="0.8" fill="#ffd6dc"/>
+          </g>
+        </g>
+
+        <!-- Arka Yakın Bacak -->
+        <g transform="translate(-11.5, 5)">
+          <g class="deer-hind-upper" style="animation-delay:-0.37s">
+            <path d="M-3.2,-2 C-5.2,4 -5,8.5 -3.5,11.5 L1,11.5 C2.4,6.5 3.2,2 2.4,-2 Z" fill="#9e622d"/>
+            <g transform="translate(-1.5, 10.5)">
+              <g class="deer-hind-lower" style="animation-delay:-0.37s">
+                <path d="M-1.7,0 L-1.4,11 L1.4,11 L1.7,0 Z" fill="#9e622d"/>
+                <path d="M-1.6,10.3 L2.6,10.3 L3.1,12.8 L-1.9,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Ön Yakın Bacak -->
+        <g transform="translate(14.5, 5)">
+          <g class="deer-front-upper" style="animation-delay:-0.37s">
+            <path d="M-2.6,-2 L-2,11 L2,11 L2.7,-2 Z" fill="#9e622d"/>
+            <g transform="translate(0, 10.2)">
+              <g class="deer-front-lower" style="animation-delay:-0.37s">
+                <path d="M-1.6,0 L-1.3,11 L1.3,11 L1.6,0 Z" fill="#9e622d"/>
+                <path d="M-1.5,10.3 L2.6,10.3 L3.1,12.8 L-1.8,12.8 Z" fill="#241206"/>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'tg_xmas_enabled';
+  let xmasEnabled = true;
+  try { xmasEnabled = localStorage.getItem(STORAGE_KEY) !== '0'; } catch (e) {}
+
+  const canvas = document.getElementById('xmas-snow-canvas');
+  const ctx = canvas.getContext('2d');
+  const santaWrap = document.getElementById('xmas-santa-wrap');
+
+  const SNOWY_SELECTOR = [
+    '.mode-tab', '.region-btn',
+    '#lb-global-btn', '#map-palette-btn', '#theme-toggle', '#xmas-toggle', '#settings-btn',
+    '.panel-box', '#timer-select-box', '#timer-display', '#stats-box', '#progress-wrap',
+    '#question-box', '#stats-box-quiz', '#progress-wrap-quiz',
+    '#info-card', '#physical-card', '#physical-legend', '#cityfunc-card',
+    '#map-controls .map-btn', '#btn-next',
+    '#lang-box', '.lang-btn',
+    '#tabu-card', '#tabu-start-btn', '#t2-clue-card', '#t2-setup-btn', '#lb-box'
+  ].join(',');
+
+  let width = 0, height = 0;
+  let flakes = [];
+  let puffs = [];       // Tuşlara tıklanınca silkinen kar parçacıkları
+  let ledges = [];      // Kar tanelerinin konabileceği tuş/kutu üst kenarları
+  let animId = null;
+  let santaTimer = null;
+  let santaAnim = null;
+  let snowBuild = 0.42; // Başlangıçta hafif kar tabakası, zamanla 1.0'a kadar kalınlaşır
+  let buildTimer = null;
+  let ledgeTimer = null;
+
+  function resizeCanvas() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    const targetCount = Math.min(95, Math.max(38, Math.floor(width / 16)));
+    while (flakes.length < targetCount) flakes.push(createFlake(true));
+    if (flakes.length > targetCount) flakes.length = targetCount;
+    refreshLedges();
+  }
+
+  function refreshLedges() {
+    ledges = [];
+    if (!xmasEnabled) return;
+    const nodes = document.querySelectorAll(SNOWY_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+      const r = nodes[i].getBoundingClientRect();
+      if (r.width > 12 && r.height > 10 && r.top >= 0 && r.top < height - 10 && r.right > 0 && r.left < width) {
+        ledges.push({ left: r.left, right: r.right, top: r.top });
+      }
+    }
+  }
+
+  function createFlake(randomY) {
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -10,
+      r: 1.2 + Math.random() * 2.6,
+      speedY: 0.55 + Math.random() * 1.3,
+      drift: (Math.random() - 0.5) * 0.55,
+      phase: Math.random() * Math.PI * 2,
+      phaseSpeed: 0.01 + Math.random() * 0.02,
+      opacity: 0.35 + Math.random() * 0.52,
+      settle: 0
+    };
+  }
+
+  // Karlı bir tuşa tıklanınca üstünden minik kar parçacıkları dökülür
+  function spawnSnowPuff(rect) {
+    const count = Math.min(16, Math.max(7, Math.floor(rect.width / 12)));
+    for (let i = 0; i < count; i++) {
+      puffs.push({
+        x: rect.left + Math.random() * rect.width,
+        y: rect.top - 1 + Math.random() * 3,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: -0.9 - Math.random() * 1.6,
+        r: 1.3 + Math.random() * 2.2,
+        alpha: 0.9
+      });
+    }
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (!xmasEnabled) return;
+    const el = e.target && e.target.closest ? e.target.closest(SNOWY_SELECTOR) : null;
+    if (!el || el.id === 'lang-box' || el.id === 'lb-box') return;
+    const rect = el.getBoundingClientRect();
+    spawnSnowPuff(rect);
+    el.classList.add('xmas-shaken');
+    clearTimeout(el._xmasShakeTimer);
+    el._xmasShakeTimer = setTimeout(function () {
+      el.classList.remove('xmas-shaken');
+    }, 350);
+  }, { passive: true });
+
+  function startSnowBuild() {
+    clearInterval(buildTimer);
+    document.documentElement.style.setProperty('--xmas-snow-build', snowBuild.toFixed(2));
+    buildTimer = setInterval(function () {
+      if (!xmasEnabled) return;
+      if (snowBuild < 1.0) {
+        snowBuild = Math.min(1.0, snowBuild + 0.045);
+        document.documentElement.style.setProperty('--xmas-snow-build', snowBuild.toFixed(2));
+      } else {
+        clearInterval(buildTimer);
+      }
+    }, 1400);
+  }
+
+  function renderSnow() {
+    if (!xmasEnabled) {
+      animId = null;
+      return;
+    }
+    ctx.clearRect(0, 0, width, height);
+    const isLight = document.body.classList.contains('light-theme');
+
+    // 1. Düşen kar taneleri
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+
+      if (f.settle > 0) {
+        // Tuşun üstüne konmuş kar tanesi hafifçe kaynaşıp kaybolur
+        f.settle -= 0.045;
+        if (f.settle <= 0) {
+          flakes[i] = createFlake(false);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (0.6 + 0.4 * f.settle), 0, Math.PI * 2);
+        ctx.fillStyle = isLight
+          ? `rgba(255, 255, 255, ${f.settle})`
+          : `rgba(240, 250, 255, ${f.settle * 0.9})`;
+        ctx.fill();
+        continue;
+      }
+
+      f.phase += f.phaseSpeed;
+      const prevY = f.y;
+      f.y += f.speedY;
+      f.x += f.drift + Math.sin(f.phase) * 0.45;
+
+      // Tuş / panel üst kenarına konma ihtimali (%22)
+      if (ledges.length > 0 && Math.random() < 0.22) {
+        for (let j = 0; j < ledges.length; j++) {
+          const lg = ledges[j];
+          if (f.x >= lg.left && f.x <= lg.right && prevY <= lg.top && f.y >= lg.top) {
+            f.y = lg.top - 1;
+            f.settle = 1;
+            break;
+          }
+        }
+      }
+
+      if (f.y > height + 10) {
+        flakes[i] = createFlake(false);
+        continue;
+      }
+      if (f.x > width + 10) f.x = -10;
+      if (f.x < -10) f.x = width + 10;
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      if (isLight) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, f.opacity + 0.15)})`;
+        ctx.strokeStyle = `rgba(110, 155, 190, ${f.opacity * 0.6})`;
+        ctx.lineWidth = 0.7;
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(235, 248, 255, ${f.opacity})`;
+        ctx.fill();
+      }
+    }
+
+    // 2. Tuşlara tıklayınca dökülen kar parçacıkları
+    for (let k = puffs.length - 1; k >= 0; k--) {
+      const p = puffs[k];
+      p.vy += 0.11;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.alpha -= 0.025;
+      if (p.alpha <= 0 || p.y > height + 10) {
+        puffs.splice(k, 1);
+        continue;
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      if (isLight) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+        ctx.strokeStyle = `rgba(95, 145, 185, ${p.alpha * 0.65})`;
+        ctx.lineWidth = 0.7;
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(242, 251, 255, ${p.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    animId = requestAnimationFrame(renderSnow);
+  }
+
+  function launchSanta() {
+    if (!xmasEnabled) return;
+
+    const fromLeft = Math.random() > 0.35;
+    const startY = 18 + Math.random() * 48;
+    const endYOffset = (Math.random() - 0.5) * 90;
+    const duration = 11000 + Math.random() * 4500;
+    const scale = 0.85 + Math.random() * 0.25;
+    const travel = window.innerWidth + 480;
+
+    santaWrap.style.top = startY + '%';
+    santaWrap.style.left = fromLeft ? '-360px' : (window.innerWidth + 50) + 'px';
+
+    if (santaAnim) santaAnim.cancel();
+
+    const startTransform = fromLeft
+      ? `translate3d(0px, 0px, 0) scale(${scale})`
+      : `translate3d(0px, 0px, 0) scaleX(-${scale}) scaleY(${scale})`;
+
+    const endTransform = fromLeft
+      ? `translate3d(${travel}px, ${endYOffset}px, 0) scale(${scale})`
+      : `translate3d(-${travel}px, ${endYOffset}px, 0) scaleX(-${scale}) scaleY(${scale})`;
+
+    santaAnim = santaWrap.animate(
+      [
+        { transform: startTransform, opacity: 0, offset: 0 },
+        { transform: startTransform, opacity: 0.82, offset: 0.06 },
+        { transform: endTransform,   opacity: 0.82, offset: 0.94 },
+        { transform: endTransform,   opacity: 0, offset: 1 }
+      ],
+      { duration: duration, easing: 'linear', fill: 'forwards' }
+    );
+
+    santaAnim.onfinish = function () {
+      scheduleNextSanta();
+    };
+  }
+
+  function scheduleNextSanta(initialDelay) {
+    clearTimeout(santaTimer);
+    if (!xmasEnabled) return;
+    const delay = typeof initialDelay === 'number'
+      ? initialDelay
+      : 18000 + Math.random() * 14000;
+    santaTimer = setTimeout(launchSanta, delay);
+  }
+
+  function applyXmasState() {
+    document.body.classList.toggle('xmas-off', !xmasEnabled);
+    const btn = document.getElementById('xmas-toggle');
+    if (btn) {
+      btn.classList.toggle('off', !xmasEnabled);
+      btn.setAttribute('aria-pressed', xmasEnabled ? 'true' : 'false');
+    }
+    if (xmasEnabled) {
+      if (!animId) renderSnow();
+      scheduleNextSanta(4000);
+      startSnowBuild();
+      refreshLedges();
+      clearInterval(ledgeTimer);
+      ledgeTimer = setInterval(refreshLedges, 2500);
+    } else {
+      clearTimeout(santaTimer);
+      clearInterval(buildTimer);
+      clearInterval(ledgeTimer);
+      if (santaAnim) santaAnim.cancel();
+      puffs.length = 0;
+    }
+  }
+
+  window.toggleXmasEffect = function () {
+    xmasEnabled = !xmasEnabled;
+    try { localStorage.setItem(STORAGE_KEY, xmasEnabled ? '1' : '0'); } catch (e) {}
+    if (xmasEnabled) snowBuild = 0.42;
+    applyXmasState();
+  };
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  applyXmasState();
 })();
 </script>
 
